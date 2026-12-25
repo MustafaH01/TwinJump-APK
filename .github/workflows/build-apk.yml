@@ -1,6 +1,6 @@
 Name: Build TwinJump APK
 
-on:
+'on':
   push:
     branches:
       - main
@@ -11,26 +11,45 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Download project
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Prepare Android
+        run: |
+          if [ ! -d android ]; then
+            CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]")
+            npm install "@capacitor/android@^${CAP_MAJOR}.0.0"
+            npx cap add android
+          fi
+          npx cap sync android
 
       - name: Build APK
         run: |
-          chmod +x gradlew
+          chmod +x android/gradlew
+          cd android
           ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TwinJump-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
